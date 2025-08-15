@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gacha Roll Simulator</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #111522;
+      --muted: #a6adbb;
+      --text: #e6e8ee;
+      --accent: #7c9cff;
+      --border: #232a3a;
+      --good: #37d67a;
+      --warn: #ffd166;
+      --mythic: #ff7ac3;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; background: radial-gradient(1200px 600px at 20% -10%, #1a1f30 0%, #0b0d12 60%), var(--bg); color: var(--text); }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 16px; font-size: 28px; }
+    .grid { display: grid; gap: 16px; }
+    @media (min-width: 900px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .card { background: linear-gradient(180deg, #151a2b 0%, #0e1422 100%); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .title { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .pill { border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+    label { font-size: 14px; color: var(--muted); }
+    input[type="checkbox"] { transform: translateY(1px); }
+    input[type="number"], button, select { height: 36px; border-radius: 10px; border: 1px solid var(--border); background: #0c1220; color: var(--text); padding: 0 10px; }
+    input[type="range"] { width: 100%; }
+    button { background: #1a2034; cursor: pointer; border: 1px solid #243052; }
+    button:hover { background: #202744; }
+    button.secondary { background: transparent; border: 1px solid #2a365a; }
+    button.danger { background: #2a1522; border-color: #4a1f35; }
+    .tabnums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; border-top: 1px solid var(--border); text-align: left; font-size: 14px; }
+    thead th { position: sticky; top: 0; background: #0e1422; color: var(--muted); }
+    .chips { display: grid; gap: 8px; }
+    .chip { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; font-size: 14px; }
+    .b-common{border-color:#2a3547}
+    .b-rare{border-color:#2a4731}
+    .b-epic{border-color:#2b2f5c}
+    .b-leg{border-color:#5a5328}
+    .b-myth{border-color:#6b2c4d}
+    .muted { color: var(--muted); }
+    .scroll { max-height: 340px; overflow: auto; padding-right: 6px; }
+    .sp { height: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Roll Simulator</h1>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="title">Luck & Settings</div>
+        <div class="row">
+          <label><input id="vip" type="checkbox"> <strong>VIP</strong> (+25% luck)</label>
+          <label><input id="usePotions" type="checkbox"> Using luck potions (+25% each)</label>
+        </div>
+        <div class="sp"></div>
+        <label class="muted">Number of luck potions</label>
+        <div class="row">
+          <button id="pDec" class="secondary">-</button>
+          <input id="pCount" type="number" value="0" min="0" style="width:90px" />
+          <button id="pInc" class="secondary">+</button>
+        </div>
+        <input id="pSlider" type="range" min="0" max="50" step="1" value="0" />
+        <div class="row" style="margin-top:10px">
+          <div class="pill">Total Boost: <span id="boost" class="tabnums">0%</span></div>
+          <div class="pill">VIP: <span id="vipState">Off</span></div>
+          <div class="pill">Potions: <span id="potionsState" class="tabnums">0</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">Roll</div>
+        <div class="row">
+          <div>
+            <label class="muted">How many times?</label><br />
+            <input id="rollTimes" type="number" min="1" value="1" style="width:120px" />
+          </div>
+          <button id="rollBtn">Roll <span id="rollLabel">1</span>x</button>
+          <button id="singleBtn" class="secondary">Single Roll</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="resetBuffs" class="secondary">Reset Buffs</button>
+          <button id="clearHistory" class="danger">Clear History</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:16px">
+      <div class="card">
+        <div class="title">Effective Rarity Odds</div>
+        <div id="rarityChips" class="chips"></div>
+      </div>
+      <div class="card">
+        <div class="title">Per-Power Odds</div>
+        <div id="powerChips" class="chips" style="grid-template-columns: 1fr 1fr;"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="title">Roll History</div>
+      <div id="noHistory" class="muted">No rolls yet. Try your luck!</div>
+      <div id="historyWrap" style="display:none" class="grid" >
+        <div class="grid" style="grid-template-columns: 300px 1fr; gap: 16px;">
+          <div class="card" style="background:transparent">
+            <div class="muted" style="font-weight:700;margin-bottom:6px">Totals by Rarity</div>
+            <div id="totalsRarity" class="chips"></div>
+          </div>
+          <div class="card" style="background:transparent">
+            <div class="muted" style="font-weight:700;margin-bottom:6px">Recent Rolls</div>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Power</th>
+                    <th>Rarity</th>
+                    <th>VIP</th>
+                    <th>Potions</th>
+                  </tr>
+                </thead>
+                <tbody id="historyRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="background:transparent">
+          <div class="muted" style="font-weight:700;margin-bottom:6px">Totals by Power</div>
+          <div id="totalsPower" class="chips" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));"></div>
+        </div>
+      </div>
+      <div class="muted" style="margin-top:10px;font-size:13px">Luck math: boosts shift probability toward rarer tiers linearly with rarity rank and are applied globally, then renormalized.</div>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------
+    // Data model
+    // -----------------------------
+    const RARITIES = [
+      { key: 'Common', baseChance: 72, powers: ['Medic', 'Player 120'], rank: 1, cls: 'b-common' },
+      { key: 'Rare', baseChance: 17, powers: ['Trickster', 'Parkour Artist'], rank: 2, cls: 'b-rare' },
+      { key: 'Epic', baseChance: 8, powers: ['Super Strength', 'Blackflash'], rank: 3, cls: 'b-epic' },
+      { key: 'Legendary', baseChance: 2.9, powers: ['Phantom Step', 'Hercules', 'Weapon Smuggler'], rank: 4, cls: 'b-leg' },
+      { key: 'Mythic', baseChance: 0.1, powers: ['The doctor', 'Lightning God', 'Quicksilver', 'Timestop'], rank: 5, cls: 'b-myth' },
+    ];
+
+    // -----------------------------
+    // Luck math
+    // -----------------------------
+    // totalBoost = 0.25 * (VIP + potionCount)
+    // rarity multiplier = 1 + totalBoost * (rank-1)/4
+    // then renormalize to 100%
+    function computeAdjustedRarityChances(vip, potionCount) {
+      const totalBoost = 0.25 * ((vip ? 1 : 0) + Math.max(0, potionCount));
+      const weighted = RARITIES.map(r => ({ key: r.key, w: r.baseChance * (1 + totalBoost * ((r.rank - 1) / 4)) }));
+      const sum = weighted.reduce((a, x) => a + x.w, 0);
+      const out = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 };
+      weighted.forEach(x => { out[x.key] = (x.w / sum) * 100; });
+      return out;
+    }
+
+    function powersWithChances(adjusted) {
+      const out = [];
+      for (const r of RARITIES) {
+        const per = adjusted[r.key] / r.powers.length;
+        for (const p of r.powers) out.push({ name: p, rarity: r.key, chance: per });
+      }
+      return out;
+    }
+
+    function chooseWeighted(items) {
+      const total = items.reduce((s, i) => s + i.chance, 0);
+      const r = Math.random() * total;
+      let acc = 0;
+      for (const it of items) { acc += it.chance; if (r <= acc) return it; }
+      return items[items.length - 1];
+    }
+
+    // -----------------------------
+    // Storage
+    // -----------------------------
+    const LS_KEY = 'gacha_roll_history_v1';
+    function loadHistory() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch { return []; } }
+    function saveHistory(h) { try { localStorage.setItem(LS_KEY, JSON.stringify(h)); } catch {} }
+
+    // -----------------------------
+    // DOM helpers
+    // -----------------------------
+    const $ = sel => document.querySelector(sel);
+
+    const vipEl = $('#vip');
+    const usePotionsEl = $('#usePotions');
+    const pCountEl = $('#pCount');
+    const pSliderEl = $('#pSlider');
+    const pDecEl = $('#pDec');
+    const pIncEl = $('#pInc');
+
+    const boostEl = $('#boost');
+    const vipStateEl = $('#vipState');
+    const potionsStateEl = $('#potionsState');
+
+    const rollTimesEl = $('#rollTimes');
+    const rollLabelEl = $('#rollLabel');
+    const rollBtn = $('#rollBtn');
+    const singleBtn = $('#singleBtn');
+
+    const resetBuffsBtn = $('#resetBuffs');
+    const clearHistoryBtn = $('#clearHistory');
+
+    const rarityChips = $('#rarityChips');
+    const powerChips = $('#powerChips');
+
+    const noHistory = $('#noHistory');
+    const historyWrap = $('#historyWrap');
+    const historyRows = $('#historyRows');
+    const totalsRarity = $('#totalsRarity');
+    const totalsPower = $('#totalsPower');
+
+    let history = loadHistory();
+
+    function getSettings() {
+      const vip = !!vipEl.checked;
+      const usePotions = !!usePotionsEl.checked;
+      const potions = usePotions ? Math.max(0, parseInt(pCountEl.value || '0', 10)) : 0;
+      return { vip, usePotions, potions };
+    }
+
+    function setPotionCount(n) {
+      n = Math.max(0, n|0);
+      pCountEl.value = String(n);
+      pSliderEl.value = String(n);
+      render();
+    }
+
+    function render() {
+      const { vip, usePotions, potions } = getSettings();
+      vipStateEl.textContent = vip ? 'On' : 'Off';
+      potionsStateEl.textContent = usePotions ? potions : 0;
+      const totalBoostPct = 25 * ((vip ? 1 : 0) + (usePotions ? potions : 0));
+      boostEl.textContent = totalBoostPct + '%';
+
+      // Enable/disable potion inputs
+      pCountEl.disabled = !usePotions;
+      pSliderEl.disabled = !usePotions;
+
+      const adjusted = computeAdjustedRarityChances(vip, usePotions ? potions : 0);
+      const perPower = powersWithChances(adjusted);
+
+      // Rarity odds
+      rarityChips.innerHTML = '';
+      for (const r of RARITIES) {
+        const div = document.createElement('div');
+        div.className = `chip ${r.cls}`;
+        div.innerHTML = `<span>${r.key}</span><span class="tabnums">${adjusted[r.key].toFixed(4)}%</span>`;
+        rarityChips.appendChild(div);
+      }
+
+      // Per-power odds
+      powerChips.innerHTML = '';
+      for (const p of perPower) {
+        const div = document.createElement('div');
+        div.className = 'chip';
+        div.innerHTML = `<span><span class="muted">[${p.rarity}]</span> ${p.name}</span><span class="tabnums">${p.chance.toFixed(5)}%</span>`;
+        powerChips.appendChild(div);
+      }
+
+      // History sections
+      if (!history.length) {
+        noHistory.style.display = '';
+        historyWrap.style.display = 'none';
+      } else {
+        noHistory.style.display = 'none';
+        historyWrap.style.display = '';
+        // table rows (newest first already)
+        historyRows.innerHTML = '';
+        for (const h of history) {
+          const tr = document.createElement('tr');
+          const when = new Date(h.timestamp).toLocaleString();
+          tr.innerHTML = `<td class="tabnums">${when}</td><td>${h.power}</td><td>${h.rarity}</td><td>${h.vip?'Yes':'No'}</td><td class="tabnums">${h.potions}</td>`;
+          historyRows.appendChild(tr);
+        }
+
+        // totals by rarity
+        const mapR = { Common:0, Rare:0, Epic:0, Legendary:0, Mythic:0 };
+        for (const h of history) mapR[h.rarity]++;
+        totalsRarity.innerHTML = '';
+        for (const r of RARITIES) {
+          const d = document.createElement('div');
+          d.className = `chip ${r.cls}`;
+          d.innerHTML = `<span>${r.key}</span><span class="tabnums">${mapR[r.key]}</span>`;
+          totalsRarity.appendChild(d);
+        }
+
+        // totals by power
+        const mapP = {};
+        for (const h of history) mapP[h.power] = (mapP[h.power]||0)+1;
+        const entries = Object.entries(mapP).sort((a,b)=>b[1]-a[1]);
+        totalsPower.innerHTML = '';
+        for (const [name, count] of entries) {
+          const d = document.createElement('div');
+          d.className = 'chip';
+          d.innerHTML = `<span>${name}</span><span class="tabnums">${count}</span>`;
+          totalsPower.appendChild(d);
+        }
+      }
+
+      // Update roll label
+      const n = Math.max(1, parseInt(rollTimesEl.value||'1',10));
+      rollLabelEl.textContent = n;
+    }
+
+    function doRolls(n) {
+      const { vip, usePotions, potions } = getSettings();
+      const adjusted = computeAdjustedRarityChances(vip, usePotions ? potions : 0);
+      const perPower = powersWithChances(adjusted);
+      const now = Date.now();
+      const newRecords = [];
+      for (let i=0;i<n;i++) {
+        const pick = chooseWeighted(perPower);
+        newRecords.push({ id: `${now}-${i}-${Math.random().toString(36).slice(2,8)}`, timestamp: now+i, power: pick.name, rarity: pick.rarity, vip, potions });
+      }
+      history = [...newRecords, ...history];
+      saveHistory(history);
+      render();
+    }
+
+    // -----------------------------
+    // Events
+    // -----------------------------
+    vipEl.addEventListener('change', render);
+    usePotionsEl.addEventListener('change', render);
+    pDecEl.addEventListener('click', () => setPotionCount((parseInt(pCountEl.value||'0',10)-1)));
+    pIncEl.addEventListener('click', () => setPotionCount((parseInt(pCountEl.value||'0',10)+1)));
+    pCountEl.addEventListener('input', () => setPotionCount(parseInt(pCountEl.value||'0',10)));
+    pSliderEl.addEventListener('input', () => setPotionCount(parseInt(pSliderEl.value||'0',10)));
+
+    rollTimesEl.addEventListener('input', render);
+    rollBtn.addEventListener('click', () => doRolls(Math.max(1, parseInt(rollTimesEl.value||'1',10))));
+    singleBtn.addEventListener('click', () => doRolls(1));
+
+    resetBuffsBtn.addEventListener('click', () => { vipEl.checked = false; usePotionsEl.checked = false; setPotionCount(0); render(); });
+    clearHistoryBtn.addEventListener('click', () => { history = []; saveHistory(history); render(); });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
